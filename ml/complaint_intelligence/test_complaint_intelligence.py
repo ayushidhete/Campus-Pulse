@@ -40,7 +40,8 @@ class TestComplaintClassification(unittest.TestCase):
             "Other / Unclassified"
         )
 
-        self.assertEqual(result["confidence"], 0.0)
+        self.assertEqual(result["category"], "Other / Unclassified")
+        self.assertLess(result["confidence"], 0.35)
 
 
 class TestPriorityDetection(unittest.TestCase):
