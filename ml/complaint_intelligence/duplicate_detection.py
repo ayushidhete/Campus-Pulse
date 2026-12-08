@@ -68,6 +68,7 @@ def parse_datetime(value):
 def is_within_time_window(new_time, old_time):
     """Check whether two complaint times are within 24 hours."""
 
+    # If timestamps are unavailable, don't reject based on time.
     if new_time is None or old_time is None:
         return True
 
@@ -105,17 +106,21 @@ def find_similar_complaints(
             "possible_duplicates": []
         }
 
+    if not existing_complaints:
+        return {
+            "duplicate_found": False,
+            "possible_duplicates": []
+        }
+
     new_location = normalize_location(location)
 
     new_text = f"{title.strip()}. {description.strip()}"
 
     new_time = parse_datetime(created_at)
 
-    model = get_embedding_model()
-
-    new_embedding = model.encode([new_text])
-
-    possible_duplicates = []
+    # Filter complaints before generating embeddings
+    candidate_complaints = []
+    candidate_texts = []
 
     for complaint in existing_complaints:
 
@@ -142,24 +147,53 @@ def find_similar_complaints(
         if not is_within_time_window(new_time, old_time):
             continue
 
-        old_text = f"{old_title}. {old_description}"
+        if not isinstance(old_title, str):
+            old_title = ""
 
-        if not old_text.strip():
+        if not isinstance(old_description, str):
+            old_description = ""
+
+        old_text = f"{old_title.strip()}. {old_description.strip()}"
+
+        if not old_title.strip() and not old_description.strip():
             continue
 
-        # Generate embedding for existing complaint
-        old_embedding = model.encode([old_text])
+        candidate_complaints.append(complaint)
+        candidate_texts.append(old_text)
 
-        # Calculate cosine similarity
-        similarity = cosine_similarity(
-            new_embedding,
-            old_embedding
-        )[0][0]
+    if not candidate_complaints:
+        return {
+            "duplicate_found": False,
+            "possible_duplicates": []
+        }
+
+    # Generate all embeddings together
+    model = get_embedding_model()
+
+    embeddings = model.encode(
+        [new_text] + candidate_texts,
+        normalize_embeddings=True
+    )
+
+    new_embedding = embeddings[0:1]
+    old_embeddings = embeddings[1:]
+
+    # Calculate similarity in one operation
+    similarities = cosine_similarity(
+        new_embedding,
+        old_embeddings
+    )[0]
+
+    possible_duplicates = []
+
+    for complaint, similarity in zip(
+        candidate_complaints, similarities
+    ):
 
         if similarity >= SIMILARITY_THRESHOLD:
 
             possible_duplicates.append({
-                "complaint_id": old_id,
+                "complaint_id": get_field(complaint, "id"),
                 "similarity": round(float(similarity), 3),
                 "existing_incident_id": get_field(
                     complaint, "incident_id"
