@@ -2,7 +2,6 @@
 # CampusPulse - Complaint Priority Detection
 
 # Fixed priority levels
-
 PRIORITIES = {
     "P1": "Critical",
     "P2": "High",
@@ -10,48 +9,35 @@ PRIORITIES = {
     "P4": "Low"
 }
 
-
-# Complaints that require immediate human attention
-
+# Complaints requiring immediate human attention
 CRITICAL_KEYWORDS = [
-    "fire",
-    "smoke",
-    "gas leak",
-    "electric shock",
-    "sparking wire",
-    "exposed live wire",
-    "physical assault",
-    "medical emergency",
-    "serious injury",
-    "building collapse",
+    "fire", "smoke", "gas leak", "electric shock",
+    "sparking wire", "exposed live wire",
+    "physical assault", "medical emergency",
+    "serious injury", "building collapse",
     "active security threat"
 ]
 
-
-# Complaints that may affect many people
-
+# Major issues affecting multiple people
 HIGH_KEYWORDS = [
-    "entire building",
-    "whole hostel",
-    "entire hostel",
-    "campus-wide",
-    "multiple buildings",
-    "multiple blocks",
-    "complete power failure",
-    "no water supply",
-    "major drainage problem",
-    "sewage overflow"
+    "entire building", "whole hostel", "entire hostel",
+    "campus-wide", "campus wide",
+    "multiple buildings", "multiple blocks",
+    "complete power failure", "no water supply",
+    "major drainage problem", "sewage overflow",
+    "entire department", "whole department",
+    "department-wide", "department wide",
+    "all students", "multiple departments",
+    "network outage", "internet outage"
 ]
 
-
-# Complaints that are generally minor
-
+# Minor requests and cosmetic issues
 LOW_KEYWORDS = [
-    "suggestion",
-    "request for new",
-    "minor furniture repair",
-    "cosmetic issue",
-    "general feedback"
+    "suggestion", "request for new",
+    "minor furniture repair", "cosmetic issue",
+    "general feedback", "notice board repainting",
+    "needs repainting", "minor painting",
+    "minor decoration", "small cosmetic repair"
 ]
 
 
@@ -103,7 +89,7 @@ def detect_priority(text, affected_scope="individual"):
             "reason": "Minor request or general suggestion."
         }
 
-    # P3: Default priority for regular complaints
+    # P3: Default priority
     return {
         "priority_id": "P3",
         "priority": "Medium",
