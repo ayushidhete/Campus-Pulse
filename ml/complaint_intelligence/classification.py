@@ -15,51 +15,74 @@ MODEL_NAME = "all-MiniLM-L6-v2"
 
 # Minimum similarity required to assign a category.
 # This is an initial threshold and will be evaluated later.
-CLASSIFICATION_THRESHOLD = 0.35
+CLASSIFICATION_THRESHOLD = 0.40
+
+# Minimum difference between the top two category scores
+CLASSIFICATION_MARGIN = 0.05
 
 # Descriptions representing each complaint category
+
 CATEGORY_DESCRIPTIONS = {
     "C01": (
-        "Problems related to internet access, Wi-Fi connection, "
-        "campus network, routers and connectivity."
+        "Internet connectivity problems, WiFi not working, "
+        "network outages, slow internet, router and network issues."
     ),
+
     "C02": (
-        "Problems related to hostel rooms, room allocation, "
-        "wardens, hostel facilities and hostel administration."
+        "Hostel accommodation problems, room allocation, "
+        "hostel facilities, hostel management and room-related issues."
     ),
+
     "C03": (
-        "Problems related to classroom facilities, desks, benches, "
-        "projectors, fans and classroom equipment."
+        "Classroom infrastructure problems involving desks, "
+        "chairs, benches, blackboards, projectors, "
+        "screens and classroom equipment."
     ),
+
     "C04": (
-        "Problems related to dirty washrooms, garbage, sanitation, "
-        "cleanliness and housekeeping."
+        "Sanitation and cleanliness problems involving dirty "
+        "washrooms, unclean corridors, garbage, waste disposal "
+        "and housekeeping."
     ),
+
     "C05": (
-        "Problems related to electricity, power supply, "
-        "electrical wiring, switches and lighting."
+        "Electrical problems involving fans, lights, switches, "
+        "wiring, power supply, electrical sockets, short circuits "
+        "and electrical equipment."
     ),
+
     "C06": (
-        "Problems related to water supply, water leakage, "
-        "plumbing, drainage and sewage."
+        "Water supply and plumbing problems involving water "
+        "shortages, leaking taps, broken pipes, drainage, "
+        "bathroom plumbing and sewage."
     ),
+
     "C07": (
-        "Problems related to student administration, ID cards, "
-        "transcripts, certificates and documentation."
+        "Student administrative and academic documentation issues "
+        "including bonafide certificates, obtaining certificates, "
+        "character certificates, transcripts, student ID cards, "
+        "document verification, student records, enrollment records, "
+        "and delays in receiving official college documents."
     ),
+
     "C08": (
-        "Problems related to college fees, fee payments, "
-        "scholarships, refunds and financial transactions."
+        "Financial and fee-related problems involving tuition "
+        "fees, incorrect charges, refunds, scholarships, "
+        "payments and account transactions."
     ),
+
     "C09": (
-        "Problems related to campus security, theft, "
-        "unauthorized access and personal safety."
+        "Campus safety and security problems involving "
+        "unauthorized entry, theft, harassment, security guards, "
+        "unsafe areas and suspicious activities."
     ),
+
     "C10": (
-        "Other general campus complaints that do not clearly "
-        "belong to any predefined complaint category."
+        "Other unrelated or unclassified college complaints "
+        "that do not clearly belong to any defined category."
     )
 }
+
 
 
 # Load model only once
@@ -149,15 +172,28 @@ def classify_complaint(title, description, location):
         embeddings
     )[0]
 
-    # Find the category with highest similarity
-    best_index = similarities.argmax()
+    # Sort categories by similarity score
+    sorted_indices = similarities.argsort()[::-1]
+
+    best_index = sorted_indices[0]
+    second_index = sorted_indices[1]
 
     best_category = category_ids[best_index]
 
     best_score = float(similarities[best_index])
+    second_score = float(similarities[second_index])
+
+    # Calculate the difference between the top two scores
+    score_margin = best_score - second_score
 
     # Send uncertain complaints for manual review
-    if best_score < CLASSIFICATION_THRESHOLD:
+    if (
+        best_score < CLASSIFICATION_THRESHOLD
+        or (
+            best_category != "C10"
+            and score_margin < CLASSIFICATION_MARGIN
+        )
+    ):
         return {
             "category": CATEGORIES["C10"]["name"],
             "department": DEPARTMENTS["D10"],
