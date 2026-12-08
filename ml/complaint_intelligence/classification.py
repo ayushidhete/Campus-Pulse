@@ -13,12 +13,12 @@ from .complaint_categories import (
 CATEGORY_KEYWORDS = {
     "C01": [
         "wifi", "wi-fi", "internet", "network",
-        "connectivity", "router", "connection"
+        "connectivity", "router"
     ],
 
     "C02": [
         "hostel room", "room allocation", "warden",
-        "hostel rules", "hostel facility", "hostel"
+        "hostel rules", "hostel facility"
     ],
 
     "C03": [
@@ -63,80 +63,82 @@ CATEGORY_KEYWORDS = {
 }
 
 
-def classify_complaint(text, location=None):
+def classify_complaint(title, description, location):
     """
-    Classify a complaint and recommend the responsible department.
+    Classify a complaint using its title, description and location.
 
-    Returns category, department and confidence information.
+    Returns:
+        category: Complaint category name
+        department: Recommended department
+        confidence: Rule-based confidence indicator
     """
 
-    if not isinstance(text, str) or not text.strip():
+    # Validate input
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in [title, description, location]
+    ):
         return {
-            "category_id": "C10",
             "category": CATEGORIES["C10"]["name"],
-            "department_id": "D10",
             "department": DEPARTMENTS["D10"],
-            "confidence": 0.0,
-            "needs_review": True
+            "confidence": 0.0
         }
 
-    complaint = text.lower().strip()
+    # Combine title and description for classification.
+    # Location is kept separate because it describes
+    # where the complaint occurred, not its category.
+
+    complaint_text = f"{title} {description}".lower().strip()
 
     scores = {}
 
-    # Count matching keywords for every category
+    # Count matching keywords for each category
     for category_id, keywords in CATEGORY_KEYWORDS.items():
 
         score = sum(
             1 for keyword in keywords
-            if keyword in complaint
+            if keyword in complaint_text
         )
 
         scores[category_id] = score
 
-    # Find category with the highest matching score
-    best_category = max(scores, key=scores.get)
+    # Find the highest matching score
+    max_score = max(scores.values())
 
-    # If no keyword matches, send for manual review
-    if scores[best_category] == 0:
-        best_category = "C10"
-
+    # No matching keywords: send for manual review
+    if max_score == 0:
         return {
-            "category_id": best_category,
-            "category": CATEGORIES[best_category]["name"],
-            "department_id": "D10",
+            "category": CATEGORIES["C10"]["name"],
             "department": DEPARTMENTS["D10"],
-            "confidence": 0.0,
-            "needs_review": True
+            "confidence": 0.0
         }
 
-    # Identify ties between categories
-    max_score = scores[best_category]
-
-    tied_categories = [
+    # Check whether multiple categories have the same score
+    matching_categories = [
         category_id
         for category_id, score in scores.items()
         if score == max_score
     ]
 
-    # Ambiguous complaints require manual review
-    if len(tied_categories) > 1:
+    # Ambiguous classification: send for manual review
+    if len(matching_categories) > 1:
         return {
-            "category_id": "C10",
             "category": CATEGORIES["C10"]["name"],
-            "department_id": "D10",
             "department": DEPARTMENTS["D10"],
-            "confidence": 0.0,
-            "needs_review": True
+            "confidence": 0.0
         }
 
+    # Select the final category
+    best_category = matching_categories[0]
+
+    # Find the recommended department
     department_id = CATEGORY_TO_DEPARTMENT[best_category]
 
+    # Rule-based confidence indicator (not a model probability)
+    confidence = min(0.95, 0.60 + (0.10 * (max_score - 1)))
+
     return {
-        "category_id": best_category,
         "category": CATEGORIES[best_category]["name"],
-        "department_id": department_id,
         "department": DEPARTMENTS[department_id],
-        "confidence": min(0.95, 0.5 + 0.1 * max_score),
-        "needs_review": False
+        "confidence": round(confidence, 2)
     }
